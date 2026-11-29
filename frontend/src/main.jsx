@@ -24,7 +24,7 @@ const adminItems = [['Admin Overview',Crown],['User Management',Users],['Bot Man
 const titleMap = {'Overview':'Overview','My Bots':'My Bots','Bot Store':'Bot Store','Customizer':'Bot Customizer','Users':'User Management','Orders & Plans':'Orders & Plans','Analytics':'Analytics','Support Center':'Support Center','Infrastructure':'Infrastructure','Database':'Database Center','Activity Logs':'Activity Logs','Settings':'Settings','Admin Overview':'Admin Center','User Management':'User Management','Bot Management':'Bot Management','Products':'Products Management','Payments':'Payments & Billing','Security Center':'Security Center'};
 
 async function api(path,options={}){const response=await fetch('/api'+path,{credentials:'include',headers:{'Content-Type':'application/json',...(options.headers||{})},...options});const data=await response.json().catch(()=>({}));if(!response.ok)throw new Error(data.error||'Request failed');return data;}
-function formatMoney(minor,currency='USD'){return new Intl.NumberFormat(undefined,{style:'currency',currency}).format(Number(minor||0)/100);}
+const USD_TO_EGP = 50; // Display conversion rate; adjust when updating catalog pricing.\nfunction formatMoney(minor,currency='USD'){const amount=Number(minor||0)/100;const egp=currency==='USD'?amount*USD_TO_EGP:amount;return new Intl.NumberFormat('ar-EG',{style:'currency',currency:'EGP',maximumFractionDigits:2}).format(egp);}
 
 function App(){
   const [page,setPage]=useState(()=>window.history.state?.codryxPage||'Overview'),[bots,setBots]=useState(initialBots),[role,setRole]=useState('CUSTOMER'),[user,setUser]=useState(null),[products,setProducts]=useState([]),[dataLoading,setDataLoading]=useState(true),[adminStats,setAdminStats]=useState(null);
@@ -66,10 +66,10 @@ function App(){
     const name=window.prompt('Product name');
     if(!name)return;
     const slug=name.toLowerCase().trim().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
-    const price=Number(window.prompt('Monthly price in USD (for example 4.99)','4.99'));
+    const price=Number(window.prompt('Monthly price in EGP (for example 250)','250'));
     if(!Number.isFinite(price)||price<=0){notify('Enter a valid price.');return;}
     try{
-      await api('/admin/products',{method:'POST',body:JSON.stringify({name,slug,description:'',amountMinor:Math.round(price*100),currency:'USD',billingPeriod:'MONTHLY'})});
+      await api('/admin/products',{method:'POST',body:JSON.stringify({name,slug,description:'',amountMinor:Math.round(price*100),currency:'EGP',billingPeriod:'MONTHLY'})});
       const data=await api('/products');
       setProducts((data.products||[]).map(p=>({...p,price:formatMoney(p.amountMinor,p.currency),desc:p.description||'',icon:'🤖',tag:p.billingPeriod||'PLAN'})));
       notify('Product saved to the catalog.');
