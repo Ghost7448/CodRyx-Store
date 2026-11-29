@@ -4,7 +4,7 @@ import helmet from 'helmet';
 import rateLimit from 'express-rate-limit';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { checkDatabase } from './db.js';
+import { checkDatabase, ensureAuthSchema } from './db.js';
 import { bootstrapOwner, clearSessionCookie, loadUser, login, logout, publicUser, register, requireAuth } from './auth.js';
 import apiRouter from './api.js';
 
@@ -21,8 +21,6 @@ app.use(helmet({
   crossOriginEmbedderPolicy: false
 }));
 app.use(express.json({ limit: '32kb' }));
-app.use(loadUser);
-
 const authLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   limit: 10,
@@ -39,6 +37,8 @@ app.get('/api/health', async (_req, res) => {
     res.status(503).json({ status: 'degraded', database: 'unavailable' });
   }
 });
+
+app.use(loadUser);
 
 app.post('/api/auth/bootstrap-owner', authLimiter, bootstrapOwner);
 app.post('/api/auth/register', authLimiter, register);
@@ -64,6 +64,16 @@ app.use((error, _req, res, _next) => {
   res.status(500).json({ error: 'An unexpected server error occurred.' });
 });
 
-app.listen(port, () => {
-  console.log(`CodRyx API listening on port ${port}`);
-});
+async function start() {
+  try {
+    await ensureAuthSchema();
+    console.log('Authentication database tables are ready.');
+  } catch (error) {
+    console.error('Authentication database setup failed:', error.message);
+  }
+  app.listen(port, () => {
+    console.log(`CodRyx API listening on port ${port}`);
+  });
+}
+
+start();
